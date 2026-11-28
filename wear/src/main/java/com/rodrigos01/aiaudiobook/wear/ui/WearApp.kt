@@ -13,6 +13,7 @@ import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import com.rodrigos01.aiaudiobook.common.media.MediaPlaybackService
+import com.rodrigos01.aiaudiobook.data.ResumeStore
 import com.rodrigos01.aiaudiobook.data.offline.OfflineDownloadRepository
 import com.rodrigos01.aiaudiobook.ui.viewmodel.ChaptersViewModel
 import com.rodrigos01.aiaudiobook.ui.viewmodel.PlayerViewModel
@@ -32,6 +33,7 @@ fun WearApp() {
     val context = LocalContext.current.applicationContext
 
     val offlineDownloadRepository = remember { OfflineDownloadRepository(context) }
+    val resumeStore = remember { ResumeStore(context) }
     val playbackService = remember { MediaPlaybackService(context, WearAudioPlaybackService::class.java) }
     DisposableEffect(Unit) {
         onDispose { playbackService.release() }
@@ -39,7 +41,7 @@ fun WearApp() {
 
     val authViewModel: WearAuthViewModel = viewModel(factory = WearAuthViewModel.Factory(context))
     val titlesViewModel: TitlesViewModel = viewModel(factory = TitlesViewModel.Factory(offlineDownloadRepository))
-    val chaptersViewModel: ChaptersViewModel = viewModel(factory = ChaptersViewModel.Factory(offlineDownloadRepository))
+    val chaptersViewModel: ChaptersViewModel = viewModel(factory = ChaptersViewModel.Factory(offlineDownloadRepository, resumeStore))
 
     val navController = rememberSwipeDismissableNavController()
     val authState by authViewModel.uiState.collectAsState()
@@ -121,7 +123,7 @@ fun WearApp() {
             val titleId = backStackEntry.arguments?.getString(WearDestinations.ARG_TITLE_ID).orEmpty()
             val chapterId = backStackEntry.arguments?.getString(WearDestinations.ARG_CHAPTER_ID).orEmpty()
             val playerViewModel: PlayerViewModel = viewModel(
-                factory = PlayerViewModel.Factory(titleId, chapterId, playbackService, offlineDownloadRepository)
+                factory = PlayerViewModel.Factory(titleId, chapterId, playbackService, offlineDownloadRepository, resumeStore)
             )
             WearPlayerScreen(playerViewModel = playerViewModel)
             DisposableEffect(Unit) {

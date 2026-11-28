@@ -92,6 +92,7 @@ class MediaPlaybackService(context: Context, serviceClass: Class<out MediaSessio
         artist: String? = null,
         durationMs: Long? = null,
         playWhenReady: Boolean = true,
+        startPositionMs: Long = 0L,
     ) {
         val ctrl = controller
         if (currentMediaUri == uri && ctrl?.playbackState != Player.STATE_ENDED) return
@@ -105,7 +106,7 @@ class MediaPlaybackService(context: Context, serviceClass: Class<out MediaSessio
 
         val executeSetMedia = { targetCtrl: MediaController ->
             targetCtrl.playWhenReady = playWhenReady
-            targetCtrl.setMediaItem(mediaItem)
+            targetCtrl.setMediaItem(mediaItem, startPositionMs)
             targetCtrl.prepare()
         }
 

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -55,13 +56,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.time.Duration.Companion.milliseconds
 import com.rodrigos01.aiaudiobook.common.network.NetworkMonitor
 import com.rodrigos01.aiaudiobook.data.Chapter
+import com.rodrigos01.aiaudiobook.data.ResumePoint
 import com.rodrigos01.aiaudiobook.data.Title
 import com.rodrigos01.aiaudiobook.data.Voice
 import com.rodrigos01.aiaudiobook.data.offline.ChapterDownloadState
 import com.rodrigos01.aiaudiobook.theme.AIAudioBookTheme
 import com.rodrigos01.aiaudiobook.ui.components.ChapterBottomSheet
+import com.rodrigos01.aiaudiobook.ui.toDurationString
 import com.rodrigos01.aiaudiobook.ui.viewmodel.ChaptersUiState
 import com.rodrigos01.aiaudiobook.ui.viewmodel.ChaptersViewModel
 
@@ -89,6 +93,7 @@ fun ChaptersScreen(
 
     val downloadStates by chaptersViewModel.downloadStates.collectAsState()
     val pendingMeteredDownloadChapter by chaptersViewModel.pendingMeteredDownloadChapter.collectAsState()
+    val resumePoint by chaptersViewModel.resumePoint.collectAsState()
 
     // Fetch chapters when screen is loaded
     LaunchedEffect(currentTitle.id) {
@@ -107,6 +112,7 @@ fun ChaptersScreen(
         isLoadingVoices = isLoadingVoices,
         downloadStates = downloadStates,
         pendingMeteredDownloadChapter = pendingMeteredDownloadChapter,
+        resumePoint = resumePoint,
         onBackClick = onBackClick,
         onChapterClick = onChapterClick,
         onRetryClick = { chaptersViewModel.fetchChapters(currentTitle.id) },
@@ -173,7 +179,8 @@ fun ChaptersScreen(
     onDismissDeleteConfirmation: () -> Unit,
     onConfirmMeteredDownload: () -> Unit,
     onDismissMeteredDownloadConfirmation: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    resumePoint: ResumePoint? = null,
 ) {
     val context = LocalContext.current
 
@@ -295,6 +302,18 @@ fun ChaptersScreen(
                             verticalArrangement = Arrangement.spacedBy(18.dp),
                             contentPadding = PaddingValues(top = 8.dp, bottom = 80.dp)
                         ) {
+                            val resumeChapter = resumePoint?.let { point ->
+                                chapters.firstOrNull { it.id == point.chapterId }
+                            }
+                            if (resumePoint != null && resumeChapter != null) {
+                                item(key = "resume") {
+                                    ResumeCard(
+                                        chapter = resumeChapter,
+                                        resumePoint = resumePoint,
+                                        onClick = { onChapterClick(resumeChapter) }
+                                    )
+                                }
+                            }
                             items(chapters) { chapter ->
                                 ChapterItem(
                                     chapter = chapter,
@@ -412,6 +431,53 @@ fun ChaptersScreen(
                         }
                     },
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ResumeCard(
+    chapter: Chapter,
+    resumePoint: ResumePoint,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val position = resumePoint.positionMs.milliseconds.toDurationString()
+    val total = resumePoint.durationMs.takeIf { it > 0 }?.milliseconds?.toDurationString()
+    Card(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.PlayArrow,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Resume",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text = chapter.name ?: "Untitled Chapter",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text = if (total != null) "$position / $total" else position,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
         }

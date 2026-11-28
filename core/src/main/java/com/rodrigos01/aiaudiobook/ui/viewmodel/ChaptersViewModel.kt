@@ -7,6 +7,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.rodrigos01.aiaudiobook.data.ApiRepository
 import com.rodrigos01.aiaudiobook.data.Chapter
 import com.rodrigos01.aiaudiobook.data.FirestoreRepository
+import com.rodrigos01.aiaudiobook.data.ResumePoint
+import com.rodrigos01.aiaudiobook.data.ResumeStore
 import com.rodrigos01.aiaudiobook.data.Title
 import com.rodrigos01.aiaudiobook.data.Voice
 import com.rodrigos01.aiaudiobook.data.offline.ChapterDownloadState
@@ -25,6 +27,7 @@ sealed interface ChaptersUiState {
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChaptersViewModel(
     private val offlineDownloadRepository: OfflineDownloadRepository,
+    private val resumeStore: ResumeStore,
     private val firestoreRepository: FirestoreRepository = FirestoreRepository(),
     private val apiRepository: ApiRepository = ApiRepository()
 ) : ViewModel() {
@@ -62,6 +65,17 @@ class ChaptersViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = ChaptersUiState.Idle
+        )
+
+    // Where the user left off in the current title; updates live as playback progresses.
+    val resumePoint: StateFlow<ResumePoint?> = _titleId
+        .flatMapLatest { titleId ->
+            if (titleId == null) flowOf(null) else resumeStore.observe(titleId)
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
         )
 
     var isBottomSheetOpen = MutableStateFlow(false)
@@ -268,9 +282,15 @@ class ChaptersViewModel(
     }
 
     companion object {
-        fun Factory(offlineDownloadRepository: OfflineDownloadRepository) = viewModelFactory {
+        fun Factory(
+            offlineDownloadRepository: OfflineDownloadRepository,
+            resumeStore: ResumeStore,
+        ) = viewModelFactory {
             initializer {
-                ChaptersViewModel(offlineDownloadRepository = offlineDownloadRepository)
+                ChaptersViewModel(
+                    offlineDownloadRepository = offlineDownloadRepository,
+                    resumeStore = resumeStore,
+                )
             }
         }
     }

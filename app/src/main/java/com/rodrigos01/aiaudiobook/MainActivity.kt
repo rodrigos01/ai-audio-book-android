@@ -37,6 +37,7 @@ import com.google.firebase.FirebaseApp
 import com.rodrigos01.aiaudiobook.common.media.AudioPlaybackService
 import com.rodrigos01.aiaudiobook.common.media.MediaPlaybackService
 import com.rodrigos01.aiaudiobook.data.Title
+import com.rodrigos01.aiaudiobook.data.ResumeStore
 import com.rodrigos01.aiaudiobook.data.offline.OfflineDownloadRepository
 import com.rodrigos01.aiaudiobook.theme.AIAudioBookTheme
 import com.rodrigos01.aiaudiobook.ui.screens.ChaptersScreen
@@ -69,13 +70,14 @@ sealed interface Route {
 class MainActivity : FragmentActivity() {
 
     private val offlineDownloadRepository by lazy { OfflineDownloadRepository(this) }
+    private val resumeStore by lazy { ResumeStore(this) }
 
     private val authViewModel: AuthViewModel by viewModels()
     private val titlesViewModel: TitlesViewModel by viewModels {
         TitlesViewModel.Factory(offlineDownloadRepository)
     }
     private val chaptersViewModel: ChaptersViewModel by viewModels {
-        ChaptersViewModel.Factory(offlineDownloadRepository)
+        ChaptersViewModel.Factory(offlineDownloadRepository, resumeStore)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -199,7 +201,7 @@ class MainActivity : FragmentActivity() {
                             val route = backStackEntry.toRoute<Route.Player>()
                             val viewModel: PlayerViewModel = viewModel(
                                 factory = PlayerViewModel.Factory(
-                                    route.titleId, route.chapterId, playbackService, offlineDownloadRepository,
+                                    route.titleId, route.chapterId, playbackService, offlineDownloadRepository, resumeStore,
                                 )
                             )
                             PlayerScreen(
